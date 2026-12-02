@@ -47,6 +47,13 @@ function CodeBlock({ children }) {
 }
 
 const API = "http://localhost:5000/api/bugs";
+// Send the login cookie with requests to the DevFlow backend
+function apiFetch(url, options = {}) {
+  return fetch(url, {
+    ...options,
+    credentials: "include",
+  });
+}
 
 const initialForm = {
   title: "",
@@ -57,6 +64,23 @@ const initialForm = {
 };
 
 function App() {
+  const [user, setUser] = useState(null);
+  const [users, setUsers] = useState([]);
+const [usersError, setUsersError] = useState("");
+const [usersLoading, setUsersLoading] = useState(false);
+  const [checkingSession, setCheckingSession] = useState(true);
+
+  const [loginEmail, setLoginEmail] = useState("");
+  const [showRegister, setShowRegister] = useState(false);
+const [registerName, setRegisterName] = useState("");
+const [registerEmail, setRegisterEmail] = useState("");
+const [registerPassword, setRegisterPassword] = useState("");
+const [registerError, setRegisterError] = useState("");
+const [registerMessage, setRegisterMessage] = useState("");
+const [registering, setRegistering] = useState(false);
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
+  const [loggingIn, setLoggingIn] = useState(false);
   const [bugs, setBugs] = useState([]);
   const [activePage, setActivePage] = useState("Dashboard");
   const [search, setSearch] = useState("");
@@ -85,13 +109,306 @@ function App() {
   const [duplicateIssues, setDuplicateIssues] = useState([]);
   const [showDuplicateWarning, setShowDuplicateWarning] = useState(false);
   const [pendingIssue, setPendingIssue] = useState(null);
- 
+  const [creatingGithubIssue, setCreatingGithubIssue] = useState(false);
+  const [githubIssueUrl, setGithubIssueUrl] = useState("");
+  const [githubIssueError, setGithubIssueError] = useState("");
+  const [commentBugId, setCommentBugId] = useState(null);
+const [comments, setComments] = useState([]);
+const [newComment, setNewComment] = useState("");
+const [postingComment, setPostingComment] = useState(false);
+const [commentsError, setCommentsError] = useState("");
+const [activityBugId, setActivityBugId] = useState(null);
+const [activities, setActivities] = useState([]);
+const [activitiesError, setActivitiesError] = useState("");
 
-  async function loadBugs() {
+  async function handleRegister(event) {
+  event.preventDefault();
+  setRegisterError("");
+  setRegisterMessage("");
+  setRegistering(true);
+
+  try {
+    const response = await fetch(
+      "http://localhost:5000/api/auth/register",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: registerName,
+          email: registerEmail,
+          password: registerPassword,
+        }),
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "Registration failed.");
+    }
+
+    setRegisterPassword("");
+    setRegisterMessage("Registration successful. You can now log in.");
+  } catch (error) {
+    setRegisterError(error.message || "Unable to connect to the backend.");
+  } finally {
+    setRegistering(false);
+  }
+}  
+  async function handleLogin(event) {
+    event.preventDefault();
+    setLoginError("");
+    setLoggingIn(true);
+
+    try {
+      const response = await fetch(
+        "http://localhost:5000/api/auth/login",
+        {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            email: loginEmail,
+            password: loginPassword,
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Login failed.");
+      }
+
+      setUser(data.user);
+      setLoginPassword("");
+    } catch (error) {
+      setLoginError(error.message || "Unable to connect to the backend.");
+    } finally {
+      setLoggingIn(false);
+    }
+  }
+    async function handleLogout() {
+    try {
+      const response = await fetch(
+        "http://localhost:5000/api/auth/logout",
+        {
+          method: "POST",
+          credentials: "include",
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error("Logout failed. Please try again.");
+      }
+
+      // Clear the current user's data from the screen
+      setUser(null);
+      setBugs([]);
+      setActivePage("Dashboard");
+setUsers([]);
+
+setCommentBugId(null);
+setComments([]);
+setCommentsError("");
+setNewComment("");
+
+setActivityBugId(null);
+setActivities([]);
+setActivitiesError("");
+
+setAnalysis("");
+setAiError("");
+setSelectedBugId("");
+      setLoginEmail("");
+      setLoginPassword("");
+      setLoginError("");
+      setError("");
+    } catch (error) {
+      setError(error.message || "Could not connect to the backend.");
+    }
+  }
+  async function addComment(event) {
+  event.preventDefault();
+  setCommentsError("");
+
+  if (!newComment.trim()) {
+    setCommentsError("Please enter a comment.");
+    return;
+  }
+
+  setPostingComment(true);
+
+  try {
+    const response = await fetch(`${API}/${commentBugId}/comments`, {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        content: newComment.trim(),
+      }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "Could not add the comment.");
+    }
+
+    setNewComment("");
+    await loadComments(commentBugId);
+  } catch (error) {
+    setCommentsError(error.message || "Could not connect to the backend.");
+  } finally {
+    setPostingComment(false);
+  }
+}
+async function loadActivities(bugId) {
+  setActivitiesError("");
+  setActivityBugId(bugId);
+  setCommentBugId(null);
+  setActivities([]);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+
+  try {
+    const response = await fetch(`${API}/${bugId}/activities`, {
+      credentials: "include",
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "Could not load activity.");
+    }
+
+    setActivities(data.activities);
+  } catch (error) {
+    setActivitiesError(error.message || "Could not connect to the backend.");
+  }
+}
+  async function loadComments(bugId) {
+  
+  setCommentsError("");
+  setCommentBugId(bugId);
+  
+  setActivityBugId(null);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  setComments([]);
+
+  try {
+    const response = await fetch(`${API}/${bugId}/comments`, {
+      credentials: "include",
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "Could not load comments.");
+    }
+
+    setComments(data.comments);
+  } catch (error) {
+    setCommentsError(error.message || "Could not connect to the backend.");
+  }
+}
+  async function assignBug(bugId, developerId) {
+  setError("");
+
+  try {
+    const response = await fetch(
+      `${API}/${bugId}/assign`,
+      {
+        method: "PATCH",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          assigneeId: Number(developerId),
+        }),
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "Could not assign the bug.");
+    }
+
+    await loadBugs();
+    setNotice("Bug assigned successfully.");
+  } catch (error) {
+    setError(error.message || "Could not connect to the backend.");
+  }
+}
+  
+    async function changeUserRole(userId, newRole) {
+      
+  setUsersError("");
+
+  try {
+    const response = await fetch(
+      `http://localhost:5000/api/users/${userId}/role`,
+      {
+        method: "PATCH",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ role: newRole }),
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "Could not change the role.");
+    }
+
+    // Reload users to show the role saved in the database
+    await loadUsers();
+  } catch (error) {
+    setUsersError(error.message || "Could not connect to the backend.");
+  }
+}
+
+async function loadUsers() {
+  setUsersLoading(true);
+  setUsersError("");
+
+  try {
+    const response = await fetch("http://localhost:5000/api/users", {
+      credentials: "include",
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "Could not load users.");
+    }
+
+    setUsers(data.users);
+  } catch (error) {
+    setUsersError(error.message || "Could not connect to the backend.");
+  } finally {
+    setUsersLoading(false);
+  }
+}
+async function loadBugs() {
+
+
     try {
       setError("");
 
-      const response = await fetch(API);
+      const response = await fetch(API, {
+  credentials: "include",
+});
 
       if (!response.ok) {
         throw new Error("Could not retrieve issues.");
@@ -115,8 +432,39 @@ function App() {
   }
 
   useEffect(() => {
+  if (user) {
+    setLoading(true);
     loadBugs();
+
+    if (user.role === "ADMIN") {
+      loadUsers();
+    }
+  }
+}, [user]);
+  useEffect(() => {
+    async function checkSession() {
+      try {
+        const response = await fetch(
+          "http://localhost:5000/api/auth/me",
+          {
+            credentials: "include",
+          }
+        );
+
+        if (response.ok) {
+          const data = await response.json();
+          setUser(data.user);
+        }
+      } catch (error) {
+        console.error("Could not check the session:", error);
+      } finally {
+        setCheckingSession(false);
+      }
+    }
+
+    checkSession();
   }, []);
+
 
   useEffect(() => {
     if (!notice) return;
@@ -167,6 +515,7 @@ function App() {
 
     const response = await fetch(`${API}/check-duplicates`, {
       method: "POST",
+      credentials: "include",
       headers: {
         "Content-Type": "application/json",
       },
@@ -212,6 +561,7 @@ async function recommendSeverity() {
   try {
     const response = await fetch(`${API}/recommend-severity`, {
       method: "POST",
+      credentials: "include",
       headers: {
         "Content-Type": "application/json"
       },
@@ -259,6 +609,7 @@ async function createIssueAnyway() {
 
     const response = await fetch(API, {
       method: "POST",
+      credentials: "include",
       headers: {
         "Content-Type": "application/json",
       },
@@ -326,6 +677,7 @@ async function recommendPriority() {
       `${API}/recommend-priority`,
       {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
         },
@@ -367,10 +719,12 @@ async function recommendPriority() {
         title: form.title.trim(),
         description: form.description.trim(),
         githubUrl: form.githubUrl?.trim() || null,
+
       };
 
       const response = await fetch(API, {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(issuePayload),
       });
@@ -402,6 +756,63 @@ async function recommendPriority() {
       setSaving(false);
     }
   }
+  async function createGithubIssue() {
+if (creatingGithubIssue) return;
+
+if (!form.githubUrl.trim()) {
+setGithubIssueError("Enter a GitHub repository URL first.");
+return;
+}
+
+if (!form.title.trim() || !form.description.trim()) {
+setGithubIssueError("Enter both the issue title and description first.");
+return;
+}
+
+try {
+setCreatingGithubIssue(true);
+setGithubIssueError("");
+setGithubIssueUrl("");
+
+
+const response = await fetch(
+  "http://localhost:5000/api/github/create-issue",
+  {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      githubUrl: form.githubUrl.trim(),
+      title: form.title.trim(),
+      description: form.description.trim(),
+      priority: form.priority,
+      severity: form.severity,
+    }),
+  }
+);
+
+const data = await response.json();
+
+if (!response.ok) {
+  throw new Error(data.error || "Could not create the GitHub Issue.");
+}
+
+setGithubIssueUrl(data.issueUrl);
+setNotice(`GitHub Issue #${data.issueNumber} created successfully.`);
+
+
+} catch (err) {
+console.error("GitHub Issue creation error:", err);
+setGithubIssueError(
+err.message || "Could not connect to the GitHub integration."
+);
+} finally {
+setCreatingGithubIssue(false);
+}
+}
+
   function startEditing(bug) {
   setEditingBugId(bug.id);
 
@@ -437,6 +848,7 @@ async function saveEditedIssue(event) {
 
     const response = await fetch(`${API}/${editingBugId}`, {
       method: "PUT",
+      credentials: "include",
       headers: {
         "Content-Type": "application/json",
       },
@@ -487,6 +899,7 @@ function cancelEditing() {
 
       const response = await fetch(`${API}/${id}/status`, {
         method: "PATCH",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status }),
       });
@@ -521,6 +934,7 @@ function cancelEditing() {
       `${API}/${selectedBugId}/analyze`,
       {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
         },
@@ -657,6 +1071,7 @@ function jumpToSuggestedFix() {
 
       const response = await fetch(`${API}/${id}`, {
         method: "DELETE",
+        credentials: "include",
       });
 
       if (!response.ok) {
@@ -678,6 +1093,118 @@ function jumpToSuggestedFix() {
     { label: "Projects", icon: "▦" },
     { label: "Team", icon: "♧" },
   ];
+if (user?.role === "ADMIN") {
+  navigation.push({ label: "User Management", icon: "♧" });
+}
+    if (checkingSession) {
+    return <p>Checking your session...</p>;
+  }
+    if (!user) {
+  return (
+    <div style={{ maxWidth: "360px", margin: "80px auto", padding: "20px" }}>
+      {showRegister ? (
+        <>
+          <h1>Create an account</h1>
+
+          <form onSubmit={handleRegister}>
+            <div style={{ marginBottom: "16px" }}>
+              <label htmlFor="register-name">Name</label>
+              <br />
+              <input
+                id="register-name"
+                type="text"
+                value={registerName}
+                onChange={(event) => setRegisterName(event.target.value)}
+                required
+              />
+            </div>
+
+            <div style={{ marginBottom: "16px" }}>
+              <label htmlFor="register-email">Email</label>
+              <br />
+              <input
+                id="register-email"
+                type="email"
+                value={registerEmail}
+                onChange={(event) => setRegisterEmail(event.target.value)}
+                required
+              />
+            </div>
+
+            <div style={{ marginBottom: "16px" }}>
+              <label htmlFor="register-password">Password</label>
+              <br />
+              <input
+                id="register-password"
+                type="password"
+                value={registerPassword}
+                onChange={(event) => setRegisterPassword(event.target.value)}
+                required
+              />
+            </div>
+
+            {registerError && <p role="alert">{registerError}</p>}
+            {registerMessage && <p role="status">{registerMessage}</p>}
+
+            <button type="submit" disabled={registering}>
+              {registering ? "Creating account..." : "Register"}
+            </button>
+          </form>
+
+          <p>
+            Already have an account?{" "}
+            <button type="button" onClick={() => setShowRegister(false)}>
+              Login
+            </button>
+          </p>
+        </>
+      ) : (
+        <>
+          <h1>Login to DevFlow AI</h1>
+
+          <form onSubmit={handleLogin}>
+            <div style={{ marginBottom: "16px" }}>
+              <label htmlFor="login-email">Email</label>
+              <br />
+              <input
+                id="login-email"
+                type="email"
+                value={loginEmail}
+                onChange={(event) => setLoginEmail(event.target.value)}
+                required
+              />
+            </div>
+
+            <div style={{ marginBottom: "16px" }}>
+              <label htmlFor="login-password">Password</label>
+              <br />
+              <input
+                id="login-password"
+                type="password"
+                value={loginPassword}
+                onChange={(event) => setLoginPassword(event.target.value)}
+                required
+              />
+            </div>
+
+            {loginError && <p role="alert">{loginError}</p>}
+
+            <button type="submit" disabled={loggingIn}>
+              {loggingIn ? "Logging in..." : "Login"}
+            </button>
+          </form>
+
+          <p>
+            New to DevFlow AI?{" "}
+            <button type="button" onClick={() => setShowRegister(true)}>
+              Register
+            </button>
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
 
   return (
     <div className="app-shell">
@@ -708,7 +1235,13 @@ function jumpToSuggestedFix() {
               className={`nav-link ${
                 activePage === item.label ? "selected" : ""
               }`}
-              onClick={() => setActivePage(item.label)}
+              onClick={() => {
+  setActivePage(item.label);
+
+  if (item.label === "User Management") {
+    loadUsers();
+  }
+}}
             >
               <span className="nav-symbol">{item.icon}</span>
               <span>{item.label}</span>
@@ -731,14 +1264,26 @@ function jumpToSuggestedFix() {
           </button>
         </div>
 
-        <div className="sidebar-profile">
-          <div className="profile-avatar">A</div>
-          <div>
-            <strong>Admin User</strong>
-            <span>Workspace administrator</span>
-          </div>
-          <span className="profile-menu">•••</span>
-        </div>
+       <div className="sidebar-profile">
+  <div className="profile-avatar">
+    {user.name.charAt(0).toUpperCase()}
+  </div>
+
+  <div>
+    <strong>{user.name}</strong>
+    <span>{user.role}</span>
+    
+
+    <button type="button" onClick={handleLogout}>
+      Logout
+    </button>
+    {user.role === "ADMIN" && usersLoading && <span>Loading users...</span>}
+{user.role === "ADMIN" && usersError && <span>{usersError}</span>}
+{user.role === "ADMIN" && activePage === "User Management" && (
+  <span>Users loaded: {users.length}</span>
+)}
+  </div>
+</div>
       </aside>
 
       <main className="main-area">
@@ -761,11 +1306,138 @@ function jumpToSuggestedFix() {
               />
               <kbd>⌘ K</kbd>
             </label>
-            <div className="top-avatar">A</div>
+            <div style={{ textAlign: "right" }}>
+  <strong>{user.name}</strong>
+  <div>{user.role}</div>
+</div>
+
+<div className="top-avatar">
+  {user.name.charAt(0).toUpperCase()}
+</div>
+
+
+
+<button type="button" onClick={handleLogout}>
+  Logout
+</button>
           </div>
         </header>
 
         <div className="content-area">
+          {activityBugId !== null && (
+  <section className="panel" style={{ padding: "20px", marginBottom: "20px" }}>
+    <h2>Activity for BUG-{activityBugId}</h2>
+
+    {activitiesError && <p role="alert">{activitiesError}</p>}
+
+    {!activitiesError && activities.length === 0 && (
+      <p>No activity to display.</p>
+    )}
+
+    {activities.map((activity) => (
+      <div key={activity.id} style={{ marginBottom: "12px" }}>
+        <strong>{activity.action}</strong>
+        {" — "}
+        {activity.user?.name || "Unknown user"}
+        {" — "}
+        {new Date(activity.createdAt).toLocaleString()}
+        <p>{activity.details}</p>
+      </div>
+    ))}
+
+    <button type="button" onClick={() => setActivityBugId(null)}>
+      Close
+    </button>
+  </section>
+)}
+          {commentBugId !== null && (
+  <section className="panel" style={{ padding: "20px", marginBottom: "20px" }}>
+    <h2>Comments for BUG-{commentBugId}</h2>
+
+    {commentsError && <p role="alert">{commentsError}</p>}
+
+    {!commentsError && comments.length === 0 && (
+      <p>No comments to display.</p>
+    )}
+
+    {comments.map((comment) => (
+      <div key={comment.id} style={{ marginBottom: "12px" }}>
+        <strong>{comment.user?.name || "User"}</strong>
+        {" — "}
+        {new Date(comment.createdAt).toLocaleString()}
+        <p>{comment.content}</p>
+      </div>
+    ))}
+    <form onSubmit={addComment} style={{ marginTop: "16px" }}>
+  <label htmlFor="new-comment">Add a comment</label>
+  <br />
+  <textarea
+    id="new-comment"
+    value={newComment}
+    onChange={(event) => setNewComment(event.target.value)}
+    rows="3"
+    required
+  />
+  <br />
+  <button type="submit" disabled={postingComment}>
+    {postingComment ? "Posting..." : "Post Comment"}
+  </button>
+</form>
+
+    <button type="button" onClick={() => setCommentBugId(null)}>
+      Close
+    </button>
+  </section>
+)}
+          {user.role === "ADMIN" && activePage === "User Management" && (
+            
+  <section className="panel" style={{ padding: "20px", marginBottom: "20px" }}>
+    <h2>Registered Users</h2>
+    {usersLoading && <p>Loading users...</p>}
+    {usersError && (
+  <p role="alert" style={{ color: "red" }}>
+    {usersError}
+  </p>
+)}
+
+    <table style={{ width: "100%", textAlign: "left" }}>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Role</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {users.map((account) => (
+          <tr key={account.id}>
+            <td>{account.id}</td>
+            <td>{account.name}</td>
+            <td>{account.email}</td>
+            <td>
+  {account.role === "ADMIN" ? (
+    <span>ADMIN</span>
+  ) : (
+    <select
+      value={account.role}
+      onChange={(event) =>
+        changeUserRole(account.id, event.target.value)
+      }
+      aria-label={`Role for ${account.name}`}
+    >
+      <option value="TESTER">TESTER</option>
+      <option value="DEVELOPER">DEVELOPER</option>
+    </select>
+  )}
+</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </section>
+)}
           {notice && (
             <div className="toast-success" role="status">
               <span>✓</span> {notice}
@@ -778,6 +1450,8 @@ function jumpToSuggestedFix() {
               <button onClick={loadBugs}>Retry</button>
             </div>
           )}
+          {activePage !== "User Management" && (
+  <>
 
           <section className="welcome-row">
             <div>
@@ -795,15 +1469,17 @@ function jumpToSuggestedFix() {
               </p>
             </div>
 
-            <button
-              className="primary-button"
-              onClick={() => {
-                setForm(initialForm);
-                setShowForm((previous) => !previous);
-              }}
-            >
-              <span>＋</span> Create Issue
-            </button>
+          {(user.role === "ADMIN" || user.role === "TESTER") && (
+  <button
+    className="primary-button"
+    onClick={() => {
+      setForm(initialForm);
+      setShowForm((previous) => !previous);
+    }}
+  >
+    <span>＋</span> Create Issue
+  </button>
+)}
           </section>
 
           {showForm && (
@@ -1003,21 +1679,60 @@ function jumpToSuggestedFix() {
                 </div>
 
                 <div className="form-actions">
-                  <button
-                    type="button"
-                    className="secondary-button"
-                    onClick={() => setShowForm(false)}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="primary-button"
-                    disabled={saving}
-                  >
-                    {saving ? "Saving..." : "Submit Issue →"}
-                  </button>
-                </div>
+  <button
+    type="button"
+    className="secondary-button"
+    onClick={() => setShowForm(false)}
+  >
+    Cancel
+  </button>
+{user.role === "ADMIN" && (
+<button
+type="button"
+className="secondary-button"
+onClick={createGithubIssue}
+disabled={creatingGithubIssue || saving}
+
+>
+
+```
+{creatingGithubIssue ? "Creating GitHub Issue..." : "Create GitHub Issue ↗"}
+```
+
+  </button>
+  )}
+
+<button
+type="submit"
+className="primary-button"
+disabled={saving || creatingGithubIssue}
+
+>
+
+```
+{saving ? "Saving..." : "Submit Issue →"}
+```
+
+  </button>
+</div>
+
+{githubIssueError && (
+
+  <div className="error-banner" role="alert">
+    {githubIssueError}
+  </div>
+)}
+
+{githubIssueUrl && (
+
+  <p className="github-success">
+    GitHub Issue created successfully!{" "}
+    <a href={githubIssueUrl} target="_blank" rel="noopener noreferrer">
+      View GitHub Issue ↗
+    </a>
+  </p>
+)}
+
               </form>
             </section>
           )}
@@ -1715,6 +2430,7 @@ function jumpToSuggestedFix() {
                                   <select
                                     className={`status-select ${status.toLowerCase().replace(/\s+/g, "-")}`}
                                     value={status}
+                                    disabled={user.role === "TESTER"}
                                     aria-label={`Status for ${bug.title}`}
                                     onChange={(event) =>
                                       updateStatus(bug.id, event.target.value)
@@ -1730,6 +2446,37 @@ function jumpToSuggestedFix() {
 
                                 <td>
                                   <div className="issue-actions">
+                                    <button type="button" onClick={() => loadActivities(bug.id)}>
+  Activity
+</button>
+                                    <button type="button" onClick={() => loadComments(bug.id)}>
+  Comments
+</button>
+                                    {user.role === "ADMIN" && (
+  <select
+    value={bug.assigneeId ?? ""}
+    onChange={(event) => {
+      if (event.target.value) {
+        assignBug(bug.id, event.target.value);
+      }
+    }}
+    aria-label={`Assign ${bug.title} to a developer`}
+  >
+    <option value="">
+      {bug.assigneeId ? "Current assignee unavailable" : "Assign developer"}
+    </option>
+
+    {users
+      .filter((account) => account.role === "DEVELOPER")
+      .map((developer) => (
+        <option key={developer.id} value={developer.id}>
+          {developer.name}
+        </option>
+      ))}
+  </select>
+)}
+                                    
+                            {user.role === "ADMIN" && (
                                 <button
                                   type="button"
                                   className="edit-button"
@@ -1738,7 +2485,8 @@ function jumpToSuggestedFix() {
                                 >
                                   Edit
                                 </button>
-
+                            )}
+{user.role === "ADMIN" && (
                                 <button
                                   type="button"
                                   className="delete-button"
@@ -1747,6 +2495,8 @@ function jumpToSuggestedFix() {
                                 >
                                   Delete
                                 </button>
+)}
+                            
                               </div>
                                 </td>
                               </tr>
@@ -1781,6 +2531,8 @@ function jumpToSuggestedFix() {
               </section>
             </>
           )}
+            </>
+)}
 
                               <footer className="page-footer">
             <span>© 2026 DevFlow AI</span>

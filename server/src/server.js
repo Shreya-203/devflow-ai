@@ -2,6 +2,10 @@ require("dotenv").config();
 
 const express = require("express");
 const cors = require("cors");
+const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
+const cookieParser = require("cookie-parser");
+
 const { PrismaClient } = require("@prisma/client");
 const { GoogleGenAI } = require("@google/genai");
 
@@ -11,8 +15,39 @@ const prisma = new PrismaClient();
 const PORT = process.env.PORT || 5000;
 
 // Middleware
-app.use(cors());
+app.use(
+    cors({
+        origin: "http://localhost:5173",
+        credentials: true,
+    })
+);
+
 app.use(express.json());
+app.use(cookieParser());
+// Check browser requests that change data
+app.use((req, res, next) => {
+    const methodsThatChangeData = ["POST", "PUT", "PATCH", "DELETE"];
+
+    if (!methodsThatChangeData.includes(req.method)) {
+        return next();
+    }
+
+    const origin = req.get("Origin");
+
+    // Allow non-browser tools such as PowerShell,
+    // which normally do not send an Origin header.
+    if (!origin) {
+        return next();
+    }
+
+    if (origin !== "http://localhost:5173") {
+        return res.status(403).json({
+            error: "Request origin is not allowed.",
+        });
+    }
+
+    next();
+});
 // Validate an optional GitHub repository URL
 function validateGithubUrl(value) {
     if (value === undefined || value === null || value === "") {
@@ -54,18 +89,487 @@ if (process.env.GEMINI_API_KEY) {
 app.get("/", (req, res) => {
     res.send("Welcome to DevFlow AI Backend!");
 });
+// --------------------------------------------------
+// USER REGISTRATION
+// --------------------------------------------------
 
+app.post("/api/auth/register", async (req, res) => {
+    try {
+        const { name, email, password } = req.body || {};
+
+        // Check that all fields are present and valid
+        if (
+            typeof name !== "string" ||
+            !name.trim() ||
+            typeof email !== "string" ||
+            !email.trim() ||
+            typeof password !== "string"
+        ) {
+            return res.status(400).json({
+                error: "Name, email, and password are required.",
+            });
+        }
+
+        const cleanName = name.trim();
+        const cleanEmail = email.trim().toLowerCase();
+
+        // Basic email format check
+        const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+        if (!emailPattern.test(cleanEmail)) {
+            return res.status(400).json({
+                error: "Please enter a valid email address.",
+            });
+        }
+
+        // bcrypt uses at most 72 bytes of a password
+        if (
+            password.length < 8 ||
+            Buffer.byteLength(password, "utf8") > 72
+        ) {
+            return res.status(400).json({
+                error:
+                    "Password must be at least 8 characters and no more than 72 bytes.",
+            });
+        }
+
+        // Check whether this email is already registered
+        const existingUser = await prisma.user.findUnique({
+            where: {
+                email: cleanEmail,
+            },
+        });
+
+        if (existingUser) {
+            return res.status(409).json({
+                error: "An account with this email already exists.",
+            });
+        }
+
+        // Hash the password before storing it
+        const passwordHash = await bcrypt.hash(password, 12);
+
+        // Role is set by the server, not chosen by the user
+        const user = await prisma.user.create({
+            data: {
+                name: cleanName,
+                email: cleanEmail,
+                passwordHash: passwordHash,
+                role: "TESTER",
+            },
+            select: {
+                id: true,
+                name: true,
+                email: true,
+                role: true,
+                createdAt: true,
+            },
+        });
+
+        return res.status(201).json({
+            message: "Registration successful.",
+            user: user,
+        });
+    } catch (error) {
+        // Handles a duplicate email if two requests arrive together
+        if (error.code === "P2002") {
+            return res.status(409).json({
+                error: "An account with this email already exists.",
+            });
+        }
+
+        console.error("Registration error:", error);
+
+        return res.status(500).json({
+            error: "Registration failed. Please try again.",
+        });
+    }
+});
+// --------------------------------------------------
+// USER LOGIN
+// --------------------------------------------------
+
+app.post("/api/auth/login", async (req, res) => {
+    try {
+        const { email, password } = req.body || {};
+
+        // Check that email and password were provided
+        if (
+            typeof email !== "string" ||
+            !email.trim() ||
+            typeof password !== "string" ||
+            !password
+        ) {
+            return res.status(400).json({
+                error: "Email and password are required.",
+            });
+        }
+
+        const cleanEmail = email.trim().toLowerCase();
+
+        // Find the user by email
+        const user = await prisma.user.findUnique({
+            where: {
+                email: cleanEmail,
+            },
+        });
+
+        // Do not reveal whether the email or password was incorrect
+        if (!user) {
+            return res.status(401).json({
+                error: "Invalid email or password.",
+            });
+        }
+
+        // Compare the entered password with the stored hash
+        const passwordMatches = await bcrypt.compare(
+            password,
+            user.passwordHash
+        );
+
+        if (!passwordMatches) {
+            return res.status(401).json({
+                error: "Invalid email or password.",
+            });
+        }
+
+        // Make sure the secret is configured
+        if (!process.env.JWT_SECRET) {
+            console.error("JWT_SECRET is not configured.");
+
+            return res.status(500).json({
+                error: "Login is temporarily unavailable.",
+            });
+        }
+
+        // Create a token containing the user's ID
+        const token = jwt.sign(
+            { userId: user.id },
+            process.env.JWT_SECRET,
+            { expiresIn: "1d" }
+        );
+
+        // Store the token in an HTTP-only cookie
+        res.cookie("token", token, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",
+            maxAge: 24 * 60 * 60 * 1000,
+        });
+
+        return res.status(200).json({
+            message: "Login successful.",
+            user: {
+                id: user.id,
+                name: user.name,
+                email: user.email,
+                role: user.role,
+            },
+        });
+    } catch (error) {
+        console.error("Login error:", error);
+
+        return res.status(500).json({
+            error: "Login failed. Please try again.",
+        });
+    }
+});
+
+
+// --------------------------------------------------
+// AUTHENTICATION MIDDLEWARE
+// --------------------------------------------------
+
+async function authenticateUser(req, res, next) {
+    try {
+        // Read the JWT from the cookie
+        const token = req.cookies?.token;
+
+        if (!token) {
+            return res.status(401).json({
+                error: "Please log in to continue.",
+            });
+        }
+
+        if (!process.env.JWT_SECRET) {
+            console.error("JWT_SECRET is not configured.");
+
+            return res.status(500).json({
+                error: "Authentication is temporarily unavailable.",
+            });
+        }
+
+        let decoded;
+
+        try {
+            // Verify that the token is valid and not expired
+            decoded = jwt.verify(token, process.env.JWT_SECRET);
+        } catch {
+            return res.status(401).json({
+                error: "Your session is invalid or has expired. Please log in again.",
+            });
+        }
+
+        if (!Number.isInteger(decoded.userId) || decoded.userId <= 0) {
+            return res.status(401).json({
+                error: "Invalid session. Please log in again.",
+            });
+        }
+
+        // Get the current user and role from the database
+        const user = await prisma.user.findUnique({
+            where: {
+                id: decoded.userId,
+            },
+            select: {
+                id: true,
+                name: true,
+                email: true,
+                role: true,
+            },
+        });
+
+
+        if (!user) {
+            return res.status(401).json({
+                error: "User not found. Please log in again.",
+            });
+        }
+
+        // Make the user available to the next route
+        req.user = user;
+        next();
+    } catch (error) {
+        console.error("Authentication error:", error);
+
+        return res.status(500).json({
+            error: "Unable to verify your session.",
+        });
+    }
+}
+// --------------------------------------------------
+// ROLE-BASED AUTHORIZATION MIDDLEWARE
+// --------------------------------------------------
+
+function allowRoles(...allowedRoles) {
+    return (req, res, next) => {
+        if (!req.user) {
+            return res.status(401).json({
+                error: "Please log in to continue.",
+            });
+        }
+
+        if (!allowedRoles.includes(req.user.role)) {
+            return res.status(403).json({
+                error: "You do not have permission to perform this action.",
+            });
+        }
+
+        next();
+    };
+}
+
+// --------------------------------------------------
+// CURRENT LOGGED-IN USER
+// --------------------------------------------------
+
+app.get("/api/auth/me", authenticateUser, (req, res) => {
+    return res.status(200).json({
+        user: req.user,
+    });
+});
+
+// --------------------------------------------------
+// USER LOGOUT
+// --------------------------------------------------
+
+app.post("/api/auth/logout", (req, res) => {
+    res.clearCookie("token", {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+    });
+
+    return res.status(200).json({
+        message: "Logged out successfully.",
+    });
+});
+// Require login for bug and GitHub API routes
+app.use("/api/bugs", authenticateUser);
+app.use("/api/github", authenticateUser);
+
+// --------------------------------------------------
+// ADMIN: VIEW USERS
+// --------------------------------------------------
+
+app.get(
+    "/api/users",
+    authenticateUser,
+    allowRoles("ADMIN"),
+    async (req, res) => {
+        try {
+            const users = await prisma.user.findMany({
+                select: {
+                    id: true,
+                    name: true,
+                    email: true,
+                    role: true,
+                    createdAt: true,
+                },
+                orderBy: {
+                    id: "asc",
+                },
+            });
+
+            return res.status(200).json({
+                users: users,
+            });
+        } catch (error) {
+            console.error("Error fetching users:", error);
+
+            return res.status(500).json({
+                error: "Failed to fetch users.",
+            });
+        }
+    }
+);
+// --------------------------------------------------
+// ADMIN: CHANGE A USER'S ROLE
+// --------------------------------------------------
+
+app.patch(
+    "/api/users/:id/role",
+    authenticateUser,
+    allowRoles("ADMIN"),
+    async (req, res) => {
+        try {
+            const userId = Number(req.params.id);
+            const { role } = req.body || {};
+
+            if (!Number.isInteger(userId) || userId <= 0) {
+                return res.status(400).json({
+                    error: "Invalid user ID.",
+                });
+            }
+
+            const allowedRoles = [ "DEVELOPER", "TESTER"];
+
+            if (!allowedRoles.includes(role)) {
+                return res.status(400).json({
+                    error: "Invalid role. Use DEVELOPER, or TESTER.",
+                });
+            }
+
+            // Prevent an Admin from accidentally changing their own role
+            if (userId === req.user.id) {
+                return res.status(400).json({
+                    error: "You cannot change your own role.",
+                });
+            }
+
+            const result = await prisma.$transaction(async (tx) => {
+    // Lock this user while checking and changing their role
+    const lockedUsers = await tx.$queryRaw`
+        SELECT "id", "role"
+        FROM "User"
+        WHERE "id" = ${userId}
+        FOR UPDATE
+    `;
+
+    const existingUser = lockedUsers[0];
+
+    if (!existingUser) {
+        return {
+            error: "User not found.",
+            status: 404,
+        };
+    }
+
+    if (existingUser.role === "ADMIN") {
+        return {
+            error: "Admin roles cannot be changed through this route.",
+            status: 403,
+        };
+    }
+
+    if (existingUser.role === "DEVELOPER" && role === "TESTER") {
+        const assignedBugCount = await tx.bug.count({
+            where: {
+                assigneeId: userId,
+            },
+        });
+
+        if (assignedBugCount > 0) {
+            return {
+                error:
+                    "Reassign this developer's bugs before changing their role to Tester.",
+                status: 409,
+            };
+        }
+    }
+
+    const updatedUser = await tx.user.update({
+        where: { id: userId },
+        data: { role: role },
+        select: {
+            id: true,
+            name: true,
+            email: true,
+            role: true,
+        },
+    });
+
+    return { user: updatedUser };
+});
+
+if (result.error) {
+    return res.status(result.status).json({
+        error: result.error,
+    });
+}
+
+const updatedUser = result.user;
+
+            return res.status(200).json({
+                message: "User role updated successfully.",
+                user: updatedUser,
+            });
+        } catch (error) {
+            console.error("Error updating user role:", error);
+
+            return res.status(500).json({
+                error: "Failed to update user role.",
+            });
+        }
+    }
+);
 // --------------------------------------------------
 // 1. GET ALL BUGS
 // --------------------------------------------------
 
 app.get("/api/bugs", async (req, res) => {
     try {
-        const bugs = await prisma.bug.findMany({
-            orderBy: {
-                createdAt: "desc",
-            },
-        });
+        // Choose which bugs the logged-in user is allowed to see
+let bugFilter;
+
+if (req.user.role === "ADMIN") {
+    bugFilter = {};
+} else if (req.user.role === "DEVELOPER") {
+    bugFilter = { assigneeId: req.user.id };
+} else if (req.user.role === "TESTER") {
+    bugFilter = { reporterId: req.user.id };
+} else {
+    return res.status(403).json({
+        error: "Your role cannot view bugs.",
+    });
+}
+
+const bugs = await prisma.bug.findMany({
+    where: bugFilter,
+    orderBy: {
+        createdAt: "desc",
+    },
+});
 
         res.status(200).json(bugs);
     } catch (error) {
@@ -79,7 +583,8 @@ app.get("/api/bugs", async (req, res) => {
 
 // --------------------------------------------------
 // CREATE NEW BUG / ISSUE
-app.post("/api/bugs", async (req, res) => {
+
+app.post("/api/bugs", allowRoles("ADMIN", "TESTER"), async (req, res) => {
     try {
         const {
             title,
@@ -136,16 +641,31 @@ app.post("/api/bugs", async (req, res) => {
             });
         }
 
-        // Save the issue to the database
-        const bug = await prisma.bug.create({
-            data: {
-                title: title.trim(),
-                description: description.trim(),
-                priority,
-                severity,
-                githubUrl: githubUrl?.trim() || null,
-            },
-        });
+      const bug = await prisma.$transaction(async (tx) => {
+    // Create the bug
+    const newBug = await tx.bug.create({
+        data: {
+            title: title.trim(),
+            description: description.trim(),
+            priority,
+            severity,
+            githubUrl: githubUrl?.trim() || null,
+            reporterId: req.user.id,
+        },
+    });
+
+    // Record who created it
+    await tx.bugActivity.create({
+        data: {
+            action: "BUG_CREATED",
+            details: "Bug was created.",
+            bugId: newBug.id,
+            userId: req.user.id,
+        },
+    });
+
+    return newBug;
+});
 
         // Return the newly created issue
         return res.status(201).json(bug);
@@ -159,12 +679,116 @@ app.post("/api/bugs", async (req, res) => {
         });
     }
 });
+// --------------------------------------------------
+// ASSIGN A BUG TO A DEVELOPER
+// --------------------------------------------------
+
+app.patch(
+    "/api/bugs/:id/assign",
+    allowRoles("ADMIN"),
+    async (req, res) => {
+        try {
+            const bugId = Number(req.params.id);
+            const { assigneeId } = req.body || {};
+
+            // Check the bug ID
+            if (!Number.isInteger(bugId) || bugId <= 0) {
+                return res.status(400).json({
+                    error: "Invalid bug ID.",
+                });
+            }
+
+            // Check the developer ID
+            if (!Number.isInteger(assigneeId) || assigneeId <= 0) {
+                return res.status(400).json({
+                    error: "Please provide a valid developer ID.",
+                });
+            }
+
+            // Check that the bug exists
+            const bug = await prisma.bug.findUnique({
+                where: { id: bugId },
+            });
+
+            if (!bug) {
+                return res.status(404).json({
+                    error: "Bug not found.",
+                });
+            }
+
+            const result = await prisma.$transaction(async (tx) => {
+    // Lock the selected user's row while checking their role
+    const lockedUsers = await tx.$queryRaw`
+        SELECT "id", "name", "role"
+        FROM "User"
+        WHERE "id" = ${assigneeId}
+        FOR UPDATE
+    `;
+
+    const developer = lockedUsers[0];
+
+    if (!developer || developer.role !== "DEVELOPER") {
+        return {
+            error: "The selected user must be a developer.",
+            status: 400,
+        };
+    }
+
+    const assignedBug = await tx.bug.update({
+        where: { id: bugId },
+        data: { assigneeId: developer.id },
+        include: {
+            assignee: {
+                select: {
+                    id: true,
+                    name: true,
+                    email: true,
+                    role: true,
+                },
+            },
+        },
+    });
+
+    await tx.bugActivity.create({
+        data: {
+            action: "BUG_ASSIGNED",
+            details: `Bug assigned to ${developer.name} (user ID: ${developer.id}).`,
+            bugId: bugId,
+            userId: req.user.id,
+        },
+    });
+
+    return { bug: assignedBug };
+});
+
+if (result.error) {
+    return res.status(result.status).json({
+        error: result.error,
+    });
+}
+
+const updatedBug = result.bug;
+
+            return res.status(200).json({
+                message: "Bug assigned successfully.",
+                bug: updatedBug,
+            });
+        } catch (error) {
+            console.error("Bug assignment error:", error);
+
+            return res.status(500).json({
+                error: "Failed to assign bug.",
+            });
+        }
+    }
+);
 
 // --------------------------------------------------
 // 3. UPDATE BUG STATUS
 // --------------------------------------------------
 
-app.patch("/api/bugs/:id/status", async (req, res) => {
+app.patch("/api/bugs/:id/status", allowRoles("ADMIN", "DEVELOPER"), async (req, res) => {
+
     try {
         const id = Number(req.params.id);
         const { status } = req.body;
@@ -199,15 +823,41 @@ app.patch("/api/bugs/:id/status", async (req, res) => {
                 error: "Bug not found.",
             });
         }
+        // A developer can update only bugs assigned to them
+if (
+    req.user.role === "DEVELOPER" &&
+    existingBug.assigneeId !== req.user.id
+) {
+    return res.status(403).json({
+        error: "You can only update bugs assigned to you.",
+    });
+}
 
-        const updatedBug = await prisma.bug.update({
-            where: {
-                id: id,
-            },
+     const updatedBug = await prisma.$transaction(async (tx) => {
+    // Update the bug status
+    const bug = await tx.bug.update({
+        where: {
+            id: id,
+        },
+        data: {
+            status: status,
+        },
+    });
+
+    // Record the change only if the status is different
+    if (existingBug.status !== status) {
+        await tx.bugActivity.create({
             data: {
-                status: status,
+                action: "STATUS_CHANGED",
+                details: `Status changed from "${existingBug.status}" to "${status}".`,
+                bugId: id,
+                userId: req.user.id,
             },
         });
+    }
+
+    return bug;
+});
 
         res.status(200).json(updatedBug);
     } catch (error) {
@@ -218,8 +868,197 @@ app.patch("/api/bugs/:id/status", async (req, res) => {
         });
     }
 });
+// --------------------------------------------------
+// ADD AND VIEW BUG COMMENTS
+// --------------------------------------------------
+
+// Check whether the current user can access a bug's comments
+function canAccessBugComments(user, bug) {
+    return (
+        user.role === "ADMIN" ||
+        (user.role === "DEVELOPER" && bug.assigneeId === user.id) ||
+        (user.role === "TESTER" && bug.reporterId === user.id)
+    );
+}
+
+// Add a comment
+app.post("/api/bugs/:id/comments", async (req, res) => {
+    try {
+        const bugId = Number(req.params.id);
+        const { content } = req.body || {};
+
+        if (!Number.isInteger(bugId) || bugId <= 0) {
+            return res.status(400).json({
+                error: "Invalid bug ID.",
+            });
+        }
+
+        if (typeof content !== "string" || !content.trim()) {
+            return res.status(400).json({
+                error: "Comment content is required.",
+            });
+        }
+
+        const bug = await prisma.bug.findUnique({
+            where: { id: bugId },
+        });
+
+        if (!bug) {
+            return res.status(404).json({
+                error: "Bug not found.",
+            });
+        }
+
+        if (!canAccessBugComments(req.user, bug)) {
+            return res.status(403).json({
+                error: "You do not have access to comment on this bug.",
+            });
+        }
+
+        const comment = await prisma.comment.create({
+            data: {
+                content: content.trim(),
+                bugId: bugId,
+                userId: req.user.id,
+            },
+            include: {
+                user: {
+                    select: {
+                        id: true,
+                        name: true,
+                    },
+                },
+            },
+        });
+
+        return res.status(201).json({
+            message: "Comment added successfully.",
+            comment: comment,
+        });
+    } catch (error) {
+        console.error("Error adding comment:", error);
+
+        return res.status(500).json({
+            error: "Failed to add comment.",
+        });
+    }
+});
+
+// View comments
+app.get("/api/bugs/:id/comments", async (req, res) => {
+    try {
+        const bugId = Number(req.params.id);
+
+        if (!Number.isInteger(bugId) || bugId <= 0) {
+            return res.status(400).json({
+                error: "Invalid bug ID.",
+            });
+        }
+
+        const bug = await prisma.bug.findUnique({
+            where: { id: bugId },
+        });
+
+        if (!bug) {
+            return res.status(404).json({
+                error: "Bug not found.",
+            });
+        }
+
+        if (!canAccessBugComments(req.user, bug)) {
+            return res.status(403).json({
+                error: "You do not have access to view comments on this bug.",
+            });
+        }
+
+        const comments = await prisma.comment.findMany({
+            where: { bugId: bugId },
+            include: {
+                user: {
+                    select: {
+                        id: true,
+                        name: true,
+                    },
+                },
+            },
+            orderBy: {
+                createdAt: "asc",
+            },
+        });
+
+        return res.status(200).json({
+            comments: comments,
+        });
+    } catch (error) {
+        console.error("Error fetching comments:", error);
+
+        return res.status(500).json({
+            error: "Failed to fetch comments.",
+        });
+    }
+});
+// --------------------------------------------------
+// VIEW BUG ACTIVITY HISTORY
+// --------------------------------------------------
+
+app.get("/api/bugs/:id/activities", async (req, res) => {
+    try {
+        const bugId = Number(req.params.id);
+
+        if (!Number.isInteger(bugId) || bugId <= 0) {
+            return res.status(400).json({
+                error: "Invalid bug ID.",
+            });
+        }
+
+        const bug = await prisma.bug.findUnique({
+            where: { id: bugId },
+        });
+
+        if (!bug) {
+            return res.status(404).json({
+                error: "Bug not found.",
+            });
+        }
+
+        // Use the same access rules as bug comments
+        if (!canAccessBugComments(req.user, bug)) {
+            return res.status(403).json({
+                error: "You do not have access to this bug's activity.",
+            });
+        }
+
+        const activities = await prisma.bugActivity.findMany({
+            where: {
+                bugId: bugId,
+            },
+            include: {
+                user: {
+                    select: {
+                        id: true,
+                        name: true,
+                    },
+                },
+            },
+            orderBy: {
+                createdAt: "asc",
+            },
+        });
+
+        return res.status(200).json({
+            activities: activities,
+        });
+    } catch (error) {
+        console.error("Error fetching bug activity:", error);
+
+        return res.status(500).json({
+            error: "Failed to fetch bug activity.",
+        });
+    }
+});
 // Update bug details
-app.put("/api/bugs/:id", async (req, res) => {
+app.put("/api/bugs/:id", allowRoles("ADMIN"), async (req, res) => {
+
     try {
         const id = Number(req.params.id);
 
@@ -279,15 +1118,28 @@ app.put("/api/bugs/:id", async (req, res) => {
         }
 
         // Update the issue in PostgreSQL through Prisma
-       const updatedBug = await prisma.bug.update({
-    where: { id },
-    data: {
-        title: title.trim(),
-        description: description.trim(),
-        priority,
-        severity,
-        githubUrl: githubUrl?.trim() || null
-    }
+      const updatedBug = await prisma.$transaction(async (tx) => {
+    const bug = await tx.bug.update({
+        where: { id },
+        data: {
+            title: title.trim(),
+            description: description.trim(),
+            priority,
+            severity,
+            githubUrl: githubUrl?.trim() || null,
+        },
+    });
+
+    await tx.bugActivity.create({
+        data: {
+            action: "BUG_UPDATED",
+            details: "Bug details were updated.",
+            bugId: id,
+            userId: req.user.id,
+        },
+    });
+
+    return bug;
 });
 
         res.json({
@@ -320,17 +1172,32 @@ app.post("/api/bugs/check-duplicates", async (req, res) => {
       });
     }
 
-    // Retrieve existing issues from the database
-    const existingBugs = await prisma.bug.findMany({
-      select: {
+ // Only compare against bugs this user is allowed to see
+let bugFilter;
+
+if (req.user.role === "ADMIN") {
+    bugFilter = {};
+} else if (req.user.role === "DEVELOPER") {
+    bugFilter = { assigneeId: req.user.id };
+} else if (req.user.role === "TESTER") {
+    bugFilter = { reporterId: req.user.id };
+} else {
+    return res.status(403).json({
+        error: "Your role cannot check for duplicate bugs.",
+    });
+}
+
+const existingBugs = await prisma.bug.findMany({
+    where: bugFilter,
+    select: {
         id: true,
         title: true,
         description: true,
         priority: true,
         severity: true,
         status: true,
-      },
-    });
+    },
+});
 
     // Normalize text before comparing it
     function normalizeText(text) {
@@ -427,6 +1294,12 @@ app.post("/api/bugs/:id/analyze", async (req, res) => {
                 error: "Bug not found.",
             });
         }
+        // Check whether the user is allowed to access this bug
+if (!canAccessBugComments(req.user, bug)) {
+    return res.status(403).json({
+        error: "You do not have access to analyze this bug.",
+    });
+}
 
         // Prompt sent to Gemini AI
         const prompt = `
@@ -599,7 +1472,8 @@ IMPORTANT RULES
 // 5. DELETE A BUG
 // --------------------------------------------------
 
-app.delete("/api/bugs/:id", async (req, res) => {
+app.delete("/api/bugs/:id", allowRoles("ADMIN"), async (req, res) => {
+
     try {
         const id = Number(req.params.id);
 
@@ -789,6 +1663,126 @@ app.post("/api/bugs/recommend-severity", async (req, res) => {
       error: "Unable to recommend bug severity."
     });
   }
+});
+// --------------------------------------------------
+// 7. CREATE GITHUB ISSUE
+// --------------------------------------------------
+
+app.post("/api/github/create-issue", allowRoles("ADMIN"), async (req, res) => {
+    try {
+        const { githubUrl, title, description, priority, severity } = req.body;
+
+        // Validate required fields
+        if (
+            typeof githubUrl !== "string" ||
+            typeof title !== "string" ||
+            !title.trim() ||
+            typeof description !== "string" ||
+            !description.trim()
+        ) {
+            return res.status(400).json({
+                error: "GitHub URL, title, and description are required."
+            });
+        }
+
+        // Validate the repository URL
+        let parsedUrl;
+
+        try {
+            parsedUrl = new URL(githubUrl);
+        } catch {
+            return res.status(400).json({
+                error: "Enter a valid GitHub repository URL."
+            });
+        }
+
+        if (
+            parsedUrl.protocol !== "https:" ||
+            parsedUrl.hostname !== "github.com"
+        ) {
+            return res.status(400).json({
+                error: "Only HTTPS GitHub URLs are allowed."
+            });
+        }
+
+        const parts = parsedUrl.pathname.split("/").filter(Boolean);
+
+        if (
+            parts.length !== 2 ||
+            parts.some(part => !/^[a-zA-Z0-9_.-]+$/.test(part))
+        ) {
+            return res.status(400).json({
+                error: "Use a URL like https://github.com/owner/repository."
+            });
+        }
+
+        const [owner, repo] = parts;
+        const token = process.env.GITHUB_TOKEN;
+
+        if (!token) {
+            return res.status(500).json({
+                error: "GitHub token is not configured on the server."
+            });
+        }
+
+        // Prepare the GitHub issue description
+        const issueBody = [
+            description.trim(),
+            "",
+            "---",
+            `Priority: ${priority || "Not specified"}`,
+            `Severity: ${severity || "Not specified"}`,
+            "",
+            "Created using DevFlow AI."
+        ].join("\n");
+
+        // Send the request to GitHub
+        const githubResponse = await fetch(
+            `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues`,
+            {
+                method: "POST",
+                headers: {
+                    "Accept": "application/vnd.github+json",
+                    "Authorization": `Bearer ${token}`,
+                    "X-GitHub-Api-Version": "2022-11-28",
+                    "Content-Type": "application/json",
+                    "User-Agent": "DevFlow-AI"
+                },
+                body: JSON.stringify({
+                    title: title.trim(),
+                    body: issueBody
+                })
+            }
+        );
+
+        const result = await githubResponse.json();
+
+        if (!githubResponse.ok) {
+            console.error(
+                "GitHub API error:",
+                githubResponse.status,
+                result.message
+            );
+
+            return res.status(400).json({
+                error: result.message || "GitHub could not create the issue."
+            });
+        }
+
+        return res.status(201).json({
+            message: "GitHub Issue created successfully!",
+            issueNumber: result.number,
+            issueUrl: result.html_url,
+            title: result.title
+        });
+
+    } catch (error) {
+        console.error("Error creating GitHub Issue:", error);
+
+        return res.status(500).json({
+            error: "Failed to create GitHub Issue."
+        });
+    }
 });
 // --------------------------------------------------
 // 6. START SERVER
