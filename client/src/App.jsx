@@ -209,24 +209,32 @@ const [activitiesError, setActivitiesError] = useState("");
       // Clear the current user's data from the screen
       setUser(null);
       setBugs([]);
+      setShowForm(false);
+      setForm(initialForm);
+      setEditingBugId(null);
+      setEditForm(initialForm);
+      setPendingIssue(null);
+      setShowDuplicateWarning(false);
+      setDuplicateIssues([]);
+
       setActivePage("Dashboard");
-setUsers([]);
+        setUsers([]);
 
-setCommentBugId(null);
-setComments([]);
-setCommentsError("");
-setNewComment("");
+        setCommentBugId(null);
+        setComments([]);
+        setCommentsError("");
+        setNewComment("");
 
-setActivityBugId(null);
-setActivities([]);
-setActivitiesError("");
+        setActivityBugId(null);
+        setActivities([]);
+        setActivitiesError("");
 
-setAnalysis("");
-setAiError("");
-setSelectedBugId("");
-      setLoginEmail("");
-      setLoginPassword("");
-      setLoginError("");
+        setAnalysis("");
+        setAiError("");
+        setSelectedBugId("");
+              setLoginEmail("");
+              setLoginPassword("");
+              setLoginError("");
       setError("");
     } catch (error) {
       setError(error.message || "Could not connect to the backend.");
@@ -1104,7 +1112,13 @@ if (user?.role === "ADMIN") {
     <div style={{ maxWidth: "360px", margin: "80px auto", padding: "20px" }}>
       {showRegister ? (
         <>
-          <h1>Create an account</h1>
+          <h1 style={{ fontSize: "32px", lineHeight: "1.3" }}>
+  Create an account
+</h1>
+<p>
+  New accounts are created with the Tester role. An Admin can change
+  your role later if needed.
+</p>
 
           <form onSubmit={handleRegister}>
             <div style={{ marginBottom: "16px" }}>
@@ -1160,7 +1174,9 @@ if (user?.role === "ADMIN") {
         </>
       ) : (
         <>
-          <h1>Login to DevFlow AI</h1>
+          <h1 style={{ fontSize: "32px", lineHeight: "1.3" }}>
+  Login to DevFlow AI
+</h1>
 
           <form onSubmit={handleLogin}>
             <div style={{ marginBottom: "16px" }}>
@@ -1336,7 +1352,12 @@ if (user?.role === "ADMIN") {
 
     {activities.map((activity) => (
       <div key={activity.id} style={{ marginBottom: "12px" }}>
-        <strong>{activity.action}</strong>
+        <strong>
+  {activity.action
+    .toLowerCase()
+    .replaceAll("_", " ")
+    .replace(/^./, (letter) => letter.toUpperCase())}
+</strong>
         {" — "}
         {activity.user?.name || "Unknown user"}
         {" — "}

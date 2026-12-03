@@ -915,21 +915,34 @@ app.post("/api/bugs/:id/comments", async (req, res) => {
             });
         }
 
-        const comment = await prisma.comment.create({
-            data: {
-                content: content.trim(),
-                bugId: bugId,
-                userId: req.user.id,
-            },
-            include: {
-                user: {
-                    select: {
-                        id: true,
-                        name: true,
-                    },
+       const comment = await prisma.$transaction(async (tx) => {
+    const newComment = await tx.comment.create({
+        data: {
+            content: content.trim(),
+            bugId: bugId,
+            userId: req.user.id,
+        },
+        include: {
+            user: {
+                select: {
+                    id: true,
+                    name: true,
                 },
             },
-        });
+        },
+    });
+
+    await tx.bugActivity.create({
+        data: {
+            action: "COMMENT_ADDED",
+            details: "A comment was added.",
+            bugId: bugId,
+            userId: req.user.id,
+        },
+    });
+
+    return newComment;
+});
 
         return res.status(201).json({
             message: "Comment added successfully.",
