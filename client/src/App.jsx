@@ -1098,8 +1098,7 @@ function jumpToSuggestedFix() {
     { label: "Dashboard", icon: "◫" },
     { label: "All Issues", icon: "◈" },
     { label: "AI Assistant", icon: "✳" },
-    { label: "Projects", icon: "▦" },
-    { label: "Team", icon: "♧" },
+    
   ];
 if (user?.role === "ADMIN") {
   navigation.push({ label: "User Management", icon: "♧" });
@@ -1107,9 +1106,71 @@ if (user?.role === "ADMIN") {
     if (checkingSession) {
     return <p>Checking your session...</p>;
   }
-    if (!user) {
+   if (!user) {
   return (
-    <div style={{ maxWidth: "360px", margin: "80px auto", padding: "20px" }}>
+    <div className="auth-page">
+      <div className="auth-layout">
+        <aside className="auth-intro">
+          <div className="auth-intro-brand">
+            <span className="auth-intro-logo">&lt;/&gt;</span>
+            <div>
+              <strong>DevFlow <span>AI</span></strong>
+              <small>Track · Analyze · Resolve</small>
+            </div>
+          </div>
+
+          <div className="auth-intro-content">
+            <p className="auth-eyebrow">YOUR DEVELOPMENT WORKSPACE</p>
+
+            <h2>
+              Smarter bug tracking
+              <br />
+              with <span>AI insights</span>
+            </h2>
+
+            <p className="auth-intro-description">
+              Report bugs, explore AI-powered suggestions, and keep
+              your development on track.
+            </p>
+
+            <ul className="auth-features">
+              <li><span>✓</span> Track bugs easily</li>
+              <li><span>✦</span> Get AI analysis</li>
+              <li><span>↗</span> Create GitHub Issues</li>
+              <li><span>◉</span> Collaborate with your team</li>
+            </ul>
+          </div>
+
+          <div className="auth-intro-footer">
+            Built for better development, together.
+          </div>
+        </aside>
+
+        <div className="auth-card">
+      <div className="auth-brand">
+  <div className="auth-brand-icon">D</div>
+  <div>
+    <strong>DevFlow <span>AI</span></strong>
+    <p>Bug tracking, made smarter</p>
+  </div>
+</div>
+<div className="auth-tabs">
+  <button
+    type="button"
+    className={!showRegister ? "active" : ""}
+    onClick={() => setShowRegister(false)}
+  >
+    Login
+  </button>
+
+  <button
+    type="button"
+    className={showRegister ? "active" : ""}
+    onClick={() => setShowRegister(true)}
+  >
+    Register
+  </button>
+</div>
       {showRegister ? (
         <>
           <h1 style={{ fontSize: "32px", lineHeight: "1.3" }}>
@@ -1165,18 +1226,12 @@ if (user?.role === "ADMIN") {
             </button>
           </form>
 
-          <p>
-            Already have an account?{" "}
-            <button type="button" onClick={() => setShowRegister(false)}>
-              Login
-            </button>
-          </p>
+         
         </>
       ) : (
         <>
-          <h1 style={{ fontSize: "32px", lineHeight: "1.3" }}>
-  Login to DevFlow AI
-</h1>
+ <h1>Welcome Back!</h1>
+<p className="auth-subtitle">Sign in to continue to DevFlow AI</p>
 
           <form onSubmit={handleLogin}>
             <div style={{ marginBottom: "16px" }}>
@@ -1210,14 +1265,11 @@ if (user?.role === "ADMIN") {
             </button>
           </form>
 
-          <p>
-            New to DevFlow AI?{" "}
-            <button type="button" onClick={() => setShowRegister(true)}>
-              Register
-            </button>
-          </p>
+        
         </>
-      )}
+         )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -1233,14 +1285,7 @@ if (user?.role === "ADMIN") {
           </div>
         </div>
 
-        <div className="workspace-card">
-          <div className="workspace-avatar">D</div>
-          <div>
-            <strong>DevFlow Team</strong>
-            <span>My workspace</span>
-          </div>
-          <span className="workspace-arrow">⌄</span>
-        </div>
+      
 
         <p className="sidebar-heading">WORKSPACE</p>
 
@@ -1280,26 +1325,7 @@ if (user?.role === "ADMIN") {
           </button>
         </div>
 
-       <div className="sidebar-profile">
-  <div className="profile-avatar">
-    {user.name.charAt(0).toUpperCase()}
-  </div>
 
-  <div>
-    <strong>{user.name}</strong>
-    <span>{user.role}</span>
-    
-
-    <button type="button" onClick={handleLogout}>
-      Logout
-    </button>
-    {user.role === "ADMIN" && usersLoading && <span>Loading users...</span>}
-{user.role === "ADMIN" && usersError && <span>{usersError}</span>}
-{user.role === "ADMIN" && activePage === "User Management" && (
-  <span>Users loaded: {users.length}</span>
-)}
-  </div>
-</div>
       </aside>
 
       <main className="main-area">
@@ -1311,17 +1337,19 @@ if (user?.role === "ADMIN") {
           </div>
 
           <div className="topbar-right">
-            <label className="search-field">
-              <span>⌕</span>
-              <input
-                type="search"
-                placeholder="Search issues..."
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                aria-label="Search issues"
-              />
-              <kbd>⌘ K</kbd>
-            </label>
+            {(activePage === "Dashboard" || activePage === "All Issues") && (
+  <label className="search-field">
+    <span>⌕</span>
+    <input
+      type="search"
+      placeholder="Search issues..."
+      value={search}
+      onChange={(event) => setSearch(event.target.value)}
+      aria-label="Search issues"
+    />
+    <kbd>⌘ K</kbd>
+  </label>
+)}
             <div style={{ textAlign: "right" }}>
   <strong>{user.name}</strong>
   <div>{user.role}</div>
@@ -1412,8 +1440,13 @@ if (user?.role === "ADMIN") {
 )}
           {user.role === "ADMIN" && activePage === "User Management" && (
             
-  <section className="panel" style={{ padding: "20px", marginBottom: "20px" }}>
-    <h2>Registered Users</h2>
+<section className="panel user-management-panel">
+  <div className="user-management-banner">
+  <h2>User Management</h2>
+  <p>View registered users and manage their roles.</p>
+</div>
+
+
     {usersLoading && <p>Loading users...</p>}
     {usersError && (
   <p role="alert" style={{ color: "red" }}>
@@ -1481,16 +1514,22 @@ if (user?.role === "ADMIN") {
               </div>
               <h1>
                 {activePage === "Dashboard"
-                  ? "Good to see you"
+                  ?`Good to see you, ${user.name}`
                   : activePage}
                 <span className="heading-sparkle"> ✦</span>
               </h1>
-              <p>
-                Here's an overview of your issues and development activity.
-              </p>
+             <p>
+  {activePage === "Dashboard"
+    ? "Here's an overview of your issues and development activity."
+    : activePage === "All Issues"
+      ? "View and track the issues available to you."
+      : activePage === "AI Assistant"
+        ? "Explore possible causes and fixes with your AI assistant."
+        : ""}
+</p>
             </div>
-
-          {(user.role === "ADMIN" || user.role === "TESTER") && (
+        {activePage === "Dashboard" &&
+  (user.role === "ADMIN" || user.role === "TESTER") && (
   <button
     className="primary-button"
     onClick={() => {
@@ -2220,6 +2259,7 @@ disabled={saving || creatingGithubIssue}
             </section>
           ) : (
             <>
+            {activePage === "Dashboard" && (
               <section className="stats-grid">
                 <article className="stat-card">
                   <div className="stat-top">
@@ -2269,7 +2309,56 @@ disabled={saving || creatingGithubIssue}
                   </div>
                 </article>
               </section>
+            )}
+{activePage === "Dashboard" && (
+  <section className="panel quick-actions-panel">
+    <div className="section-heading">
+      <div>
+        <h2>Quick Actions</h2>
+        <p>Go straight to the tools you need.</p>
+      </div>
+    </div>
 
+    <div className="quick-actions-grid">
+      {(user.role === "ADMIN" || user.role === "TESTER") && (
+        <button
+          type="button"
+          onClick={() => {
+            setForm(initialForm);
+            setShowForm(true);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+        >
+          <span>＋</span>
+          Create Issue
+        </button>
+      )}
+
+      <button
+        type="button"
+        onClick={() => {
+          setActivePage("AI Assistant");
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
+      >
+        <span>✦</span>
+        Analyze with AI
+      </button>
+
+      <button
+        type="button"
+        onClick={() => {
+          setActivePage("All Issues");
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
+      >
+        <span>▤</span>
+        View All Issues
+      </button>
+    </div>
+  </section>
+)}
+{activePage === "Dashboard" && (
               <section className="overview-grid">
                 <article className="panel overview-panel">
                   <div className="section-heading">
@@ -2314,45 +2403,9 @@ disabled={saving || creatingGithubIssue}
                   </div>
                 </article>
 
-                <article className="panel insights-panel">
-                  <div className="insights-title">
-                    <div className="insights-symbol">✳</div>
-                    <div>
-                      <h2>AI insights</h2>
-                      <p>Issue overview and future AI assistance</p>
-                    </div>
-                    <span className="beta-tag">BETA</span>
-                  </div>
-
-                  <div className="insight-row">
-                    <div className="insight-symbol warning">!</div>
-                    <div>
-                      <strong>Critical issues</strong>
-                      <p>
-                        {criticalCount} critical issue
-                        {criticalCount !== 1 ? "s" : ""} need attention.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="insight-row">
-                    <div className="insight-symbol sparkle">✳</div>
-                    <div>
-                      <strong>AI bug analysis</strong>
-                      <p>
-                        Open AI Assistant to analyze an issue with Gemini.
-                      </p>
-                    </div>
-                  </div>
-
-                  <button
-                    className="insight-link"
-                    onClick={() => setActivePage("AI Assistant")}
-                  >
-                    Explore AI Assistant <span>→</span>
-                  </button>
-                </article>
+               
               </section>
+)}
 
               <section className="panel issues-panel">
                 <div className="section-heading issues-header">

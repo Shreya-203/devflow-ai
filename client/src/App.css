@@ -2057,4 +2057,816 @@ tbody tr:hover {
 .severity-label.low {
   background: #dcfce7;
   color: #166534;
+}/* Login and registration */
+.auth-card {
+  width: calc(100% - 40px);
+  max-width: 440px;
+  margin: 70px auto;
+  padding: 38px;
+  box-sizing: border-box;
+  background: #ffffff;
+  border: 1px solid #e8eaf3;
+  border-radius: 20px;
+  box-shadow: 0 18px 50px rgba(46, 39, 110, 0.1);
+  text-align: left;
+}
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 30px;
+}
+
+.auth-brand-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #826cf5, #5745dc);
+  color: #fff;
+  font-size: 24px;
+  font-weight: 700;
+  box-shadow: 0 7px 16px rgba(105, 86, 232, 0.25);
+}
+
+.auth-brand strong {
+  display: block;
+  color: #172033;
+  font-size: 19px;
+}
+
+.auth-brand strong span {
+  color: #6956e8;
+}
+
+.auth-brand p {
+  margin: 3px 0 0;
+  color: #8a93a9;
+  font-size: 13px;
+}
+
+.auth-card h1 {
+  margin: 0 0 20px;
+  color: #172033;
+  text-align: left;
+}
+
+.auth-card form > div {
+  margin-bottom: 18px !important;
+}
+
+.auth-card label {
+  display: block;
+  margin-bottom: 7px;
+  color: #4b5570;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Labels are already displayed as blocks */
+.auth-card form br {
+  display: none;
+}
+
+.auth-card input {
+  display: block;
+  width: 100%;
+  padding: 12px 14px;
+  box-sizing: border-box;
+  border: 1px solid #dce1ee;
+  border-radius: 10px;
+  outline: none;
+  background: #fafbff;
+  color: #172033;
+  font-size: 15px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.auth-card input:focus {
+  border-color: #806cf1;
+  box-shadow: 0 0 0 3px rgba(105, 86, 232, 0.12);
+}
+
+.auth-card button {
+  padding: 11px 18px;
+  border: 0;
+  border-radius: 10px;
+  background: #6956e8;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.auth-card form button {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.auth-card button:hover {
+  background: #5845d5;
+}
+
+.auth-card button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.auth-card > p {
+  margin-top: 22px;
+  color: #78829a;
+  text-align: center;
+  line-height: 1.6;
+}
+
+.auth-card [role="alert"] {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fff1f2;
+  color: #b42336;
+  font-size: 14px;
+}
+
+.auth-card [role="status"] {
+  color: #087f5b;
+  font-size: 14px;
+}
+
+@media (max-width: 480px) {
+  .auth-card {
+    margin: 30px auto;
+    padding: 24px;
+  }
+}
+/* Two-panel login and registration page */
+.auth-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  box-sizing: border-box;
+  background: #eef1fb;
+}
+
+.auth-layout {
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  width: 100%;
+  max-width: 1080px;
+  min-height: 620px;
+  overflow: hidden;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 24px 65px rgba(20, 29, 83, 0.16);
+}
+
+.auth-intro {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 44px;
+  overflow: hidden;
+  color: #fff;
+  background:
+    radial-gradient(circle at 85% 85%, rgba(68, 83, 244, 0.48), transparent 35%),
+    radial-gradient(circle at 15% 100%, rgba(119, 69, 255, 0.35), transparent 35%),
+    linear-gradient(145deg, #07132f, #0a2258 68%, #102b76);
+}
+
+.auth-intro-brand,
+.auth-intro-content,
+.auth-intro-footer {
+  position: relative;
+  z-index: 1;
+}
+
+.auth-intro-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.auth-intro-logo {
+  color: #8f73ff;
+  font-size: 30px;
+  font-weight: 800;
+}
+
+.auth-intro-brand strong {
+  display: block;
+  font-size: 22px;
+}
+
+.auth-intro-brand strong span {
+  color: #9a82ff;
+}
+
+.auth-intro-brand small {
+  display: block;
+  margin-top: 3px;
+  color: #b7c4e8;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.auth-intro-content {
+  margin: auto 0;
+  padding: 45px 0;
+}
+
+.auth-eyebrow {
+  color: #a99aff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.auth-intro-content h2 {
+  margin: 14px 0;
+  color: #fff;
+  font-size: clamp(28px, 3vw, 38px);
+  line-height: 1.18;
+}
+
+.auth-intro-content h2 span {
+  color: #a991ff;
+}
+
+.auth-intro-description {
+  max-width: 380px;
+  color: #c3cee8;
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.auth-features {
+  display: grid;
+  gap: 14px;
+  margin: 30px 0 0;
+  padding: 0;
+  list-style: none;
+  color: #e4e9fb;
+  font-size: 14px;
+}
+
+.auth-features li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.auth-features li span {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: rgba(130, 103, 255, 0.3);
+  color: #fff;
+}
+
+.auth-intro-footer {
+  color: #9eaed6;
+  font-size: 12px;
+}
+
+.auth-layout .auth-card {
+  align-self: center;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  padding: 48px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.auth-layout .auth-card h1 {
+  margin-bottom: 22px;
+  font-size: 28px !important;
+  line-height: 1.25 !important;
+}
+
+@media (max-width: 760px) {
+  .auth-page {
+    align-items: flex-start;
+    padding: 18px;
+  }
+
+  .auth-layout {
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+
+  .auth-intro {
+    padding: 28px;
+  }
+
+  .auth-intro-content {
+    padding: 28px 0 10px;
+  }
+
+  .auth-features {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .auth-intro-footer {
+    display: none;
+  }
+
+  .auth-layout .auth-card {
+    padding: 30px 28px;
+  }
+}
+
+@media (max-width: 420px) {
+  .auth-features {
+    grid-template-columns: 1fr;
+  }
+}
+/* Overlay the login card on the main DevFlow background */
+.auth-layout {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 0.85fr;
+  align-items: stretch;
+  min-height: 620px;
+  padding: 20px;
+  box-sizing: border-box;
+  background:
+    radial-gradient(circle at 90% 15%, #d7d6ff 0, transparent 35%),
+    radial-gradient(circle at 15% 100%, #30249a 0, transparent 40%),
+    linear-gradient(135deg, #07132f, #0b286b 65%, #6275e6);
+}
+
+.auth-intro {
+  background: transparent;
+  padding: 28px 32px;
+}
+
+.auth-layout .auth-card {
+  position: relative;
+  align-self: center;
+  z-index: 2;
+  width: 100%;
+  padding: 36px;
+  border: 1px solid #ebebf8;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 15px 35px rgba(14, 22, 80, 0.18);
+}
+
+.auth-layout .auth-card h1 {
+  margin-bottom: 6px;
+  text-align: center;
+}
+
+.auth-layout .auth-brand {
+  justify-content: center;
+  margin-bottom: 22px;
+}
+
+.auth-subtitle {
+  margin: 0 0 22px;
+  color: #78829a;
+  text-align: center;
+  font-size: 14px;
+}
+
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 20px 0 24px;
+}
+
+.auth-tabs button {
+  margin: 0;
+  border: 1px solid #e0e2f2;
+  background: #fff;
+  color: #4d5774;
+}
+
+.auth-tabs button:hover {
+  background: #f3f0ff;
+}
+
+.auth-tabs button.active,
+.auth-tabs button.active:hover {
+  border-color: #6956e8;
+  background: #6956e8;
+  color: #fff;
+}
+
+@media (max-width: 760px) {
+  .auth-layout {
+    grid-template-columns: 1fr;
+    padding: 14px;
+  }
+
+  .auth-intro {
+    padding: 22px;
+  }
+
+  .auth-layout .auth-card {
+    padding: 28px;
+  }
+}
+/* DevFlow workspace refresh */
+.app-shell {
+  background: #f3f5fb;
+  color: #18213a;
+}
+
+.app-shell .sidebar {
+  background: linear-gradient(180deg, #091735 0%, #102453 100%);
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.app-shell .brand h2,
+.app-shell .workspace-card strong,
+.app-shell .sidebar-ai-card h3,
+.app-shell .sidebar-profile strong {
+  color: #ffffff;
+}
+
+.app-shell .brand p,
+.app-shell .sidebar-heading,
+.app-shell .sidebar-profile span {
+  color: #aab9db;
+}
+
+.app-shell .brand-mark {
+  background: linear-gradient(135deg, #8c72ff, #5949dc);
+  box-shadow: 0 8px 20px rgba(105, 86, 232, 0.3);
+}
+
+.app-shell .workspace-card {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.app-shell .workspace-card span {
+  color: #b7c5e3;
+}
+
+.app-shell .nav-link {
+  color: #c0cbea;
+  border-radius: 11px;
+  transition: background 0.2s, color 0.2s;
+}
+
+.app-shell .nav-link:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.app-shell .nav-link.selected {
+  color: #ffffff;
+  background: linear-gradient(90deg, #6f5be9, #5548cd);
+}
+
+.app-shell .nav-link.selected .nav-symbol {
+  color: #ffffff;
+}
+
+.app-shell .sidebar-ai-card {
+  background: rgba(123, 108, 238, 0.15);
+  border: 1px solid rgba(168, 154, 255, 0.25);
+}
+
+.app-shell .sidebar-ai-card p {
+  color: #c1cbea;
+}
+
+.app-shell .sidebar-ai-card button {
+  background: #7562ec;
+  color: #fff;
+}
+
+.app-shell .topbar {
+  background: rgba(255, 255, 255, 0.95);
+  border-bottom: 1px solid #e7eaf3;
+}
+
+.app-shell .topbar-right > button {
+  padding: 9px 15px;
+  border: 1px solid #e2e5f1;
+  border-radius: 9px;
+  background: #fff;
+  color: #5548c7;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.app-shell .topbar-right > button:hover {
+  background: #f4f2ff;
+}
+
+.app-shell .search-field {
+  border-radius: 10px;
+  background: #f8f9fd;
+}
+
+.app-shell .welcome-row h1 {
+  color: #17213d;
+}
+
+.app-shell .primary-button {
+  border: 0;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #806cf5, #5846d9);
+  box-shadow: 0 8px 18px rgba(105, 86, 232, 0.22);
+}
+
+.app-shell .stat-card,
+.app-shell .panel {
+  border: 1px solid #e6e9f3;
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 5px 20px rgba(28, 39, 85, 0.04);
+}
+
+.app-shell .stat-card {
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.app-shell .stat-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 25px rgba(28, 39, 85, 0.08);
+}
+
+.app-shell .stat-card h2 {
+  color: #202b4c;
+}
+
+.app-shell .section-heading h2 {
+  color: #202b4c;
+}
+
+.app-shell .issues-panel table th {
+  background: #f8f9fd;
+  color: #8490ab;
+}
+
+.app-shell .issues-panel table tbody tr:hover {
+  background: #fafaff;
+}
+
+.app-shell .issue-actions button,
+.app-shell .issue-actions select {
+  border-radius: 8px;
+}
+
+.app-shell .page-footer {
+  color: #96a0b5;
+}
+/* Issue actions */
+.app-shell .issue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-shell .issue-actions button,
+.app-shell .issue-actions select {
+  min-height: 36px;
+  padding: 7px 11px;
+  border: 1px solid #dedff0;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #5145b9;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.app-shell .issue-actions button {
+  cursor: pointer;
+}
+
+.app-shell .issue-actions button:hover {
+  border-color: #b9aff4;
+  background: #f4f2ff;
+}
+
+.app-shell .issue-actions select {
+  max-width: 180px;
+  cursor: pointer;
+}
+
+.app-shell .issue-actions select:focus {
+  outline: 2px solid rgba(105, 86, 232, 0.25);
+  outline-offset: 2px;
+}
+/* Dashboard welcome banner */
+.app-shell .welcome-row {
+  padding: 26px 30px;
+  border-radius: 16px;
+  background:
+    radial-gradient(circle at 90% 20%, rgba(134, 144, 255, 0.55), transparent 35%),
+    linear-gradient(110deg, #21166b, #4233a4 58%, #7064ec);
+  box-shadow: 0 10px 25px rgba(57, 43, 150, 0.16);
+}
+
+.app-shell .welcome-row h1 {
+  color: #ffffff;
+}
+
+.app-shell .welcome-row p {
+  color: #dedcff;
+}
+
+.app-shell .welcome-row .eyebrow {
+  color: #d0c8ff;
+}
+
+.app-shell .welcome-row .primary-button {
+  background: #ffffff;
+  color: #5140ca;
+  box-shadow: 0 5px 14px rgba(16, 11, 72, 0.18);
+}
+
+.app-shell .welcome-row .primary-button:hover {
+  background: #f1efff;
+}
+
+@media (max-width: 600px) {
+  .app-shell .welcome-row {
+    padding: 22px;
+  }
+}
+/* Keep the issue table usable when it needs more width */
+.app-shell .issues-panel .table-container {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.app-shell .issues-panel table {
+  width: 100%;
+  min-width: 0;
+}
+
+.app-shell .issues-panel .issue-actions {
+  min-width: 210px;
+}
+
+.app-shell .issues-panel .issue-actions button,
+.app-shell .issues-panel .issue-actions select {
+  flex-shrink: 0;
+}
+/* Dashboard quick actions */
+.app-shell .quick-actions-panel {
+  margin-bottom: 24px;
+  padding: 24px;
+}
+
+.app-shell .quick-actions-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.app-shell .quick-actions-grid button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 16px;
+  border: 1px solid #e0dcfa;
+  border-radius: 10px;
+  background: #f5f2ff;
+  color: #5342c9;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.app-shell .quick-actions-grid button:hover {
+  background: #ebe6ff;
+  border-color: #bcb1f6;
+}
+
+.app-shell .quick-actions-grid button span {
+  font-size: 20px;
+  line-height: 1;
+}
+/* Compact dashboard statistics */
+.app-shell .stats-grid {
+  gap: 14px;
+}
+
+.app-shell .stat-card {
+  padding: 18px 20px;
+}
+
+.app-shell .stat-card h2 {
+  margin: 10px 0;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.app-shell .stat-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.app-shell .stat-caption {
+  margin-top: 8px;
+}
+/* Use the full overview row after removing the insights card */
+.app-shell .overview-grid {
+  grid-template-columns: 1fr;
+}
+/* User Management */
+.app-shell .user-management-panel {
+  padding: 28px;
+  margin-bottom: 24px;
+}
+
+.app-shell .user-management-panel h2 {
+  margin: 0 0 8px;
+  color: #202b4c;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.app-shell .user-management-description {
+  margin: 0 0 24px;
+  color: #8792aa;
+  font-size: 14px;
+}
+
+.app-shell .user-management-panel table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.app-shell .user-management-panel th {
+  padding: 15px;
+  background: #f7f8fd;
+  color: #8490ab;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+}
+
+.app-shell .user-management-panel td {
+  padding: 16px 15px;
+  color: #39445f;
+  border-bottom: 1px solid #eef0f6;
+  font-size: 14px;
+}
+
+.app-shell .user-management-panel tbody tr:hover {
+  background: #fafaff;
+}
+
+.app-shell .user-management-panel select {
+  padding: 8px 12px;
+  border: 1px solid #dedff0;
+  border-radius: 8px;
+  background: #f7f5ff;
+  color: #5145b9;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (max-width: 600px) {
+  .app-shell .user-management-panel {
+    padding: 18px;
+    overflow-x: auto;
+  }
+}
+/* User Management heading banner */
+.app-shell .user-management-banner {
+  margin-bottom: 24px;
+  padding: 24px 28px;
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at 90% 20%, rgba(134, 144, 255, 0.55), transparent 35%),
+    linear-gradient(110deg, #21166b, #4233a4 58%, #7064ec);
+}
+
+.app-shell .user-management-banner h2 {
+  margin: 0 0 6px;
+  color: #ffffff;
+}
+
+.app-shell .user-management-banner p {
+  margin: 0;
+  color: #dedcff;
+  font-size: 14px;
+}
+
+.app-shell .user-management-table-title {
+  margin: 0 0 16px;
+  color: #202b4c;
+  font-size: 18px;
+  font-weight: 700;
 }
